@@ -1,0 +1,68 @@
+@model IEnumerable<Biblioteca.Models.BookRow>
+
+@{
+    ViewData["Title"] = "Catalog";
+}
+
+<h1>Catalog</h1>
+
+<p>
+    <a asp-action="Create" class="btn btn-primary">Carte nouă</a>
+</p>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Caută titlu sau autor..." />
+    </div>
+    <div class="col-md-3">
+        <select name="genreId" asp-items="ViewBag.Genres" class="form-select">
+            <option value="">-- Toate genurile --</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="sort" class="form-select">
+            <option value="">Titlu (A-Z)</option>
+            <option value="orders" selected="@(ViewBag.Sort == "orders")">Cele mai comandate</option>
+            <option value="author" selected="@(ViewBag.Sort == "author")">Autor</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-outline-secondary w-100">Filtrează</button>
+    </div>
+</form>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Titlu</th>
+            <th>Autor</th>
+            <th>Comenzi</th>
+            <th>Acțiuni</th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var item in Model) {
+        <tr>
+            <td>
+                @item.Title
+                @if (item.IsFeatured)
+                {
+                    <span class="badge bg-warning text-dark ms-1">Recomandată</span>
+                }
+            </td>
+            <td>@item.Author</td>
+            <td>@item.Orders</td>
+            <td>
+                <form asp-action="ToggleFeatured" asp-route-id="@item.ID" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-sm @(item.IsFeatured ? "btn-warning" : "btn-outline-warning")">
+                        @(item.IsFeatured ? "★ Recomandată" : "☆ Recomandă")
+                    </button>
+                </form>
+                <a asp-action="Edit" asp-route-id="@item.ID" class="btn btn-sm btn-outline-primary">Edit</a>
+                <a asp-action="Details" asp-route-id="@item.ID" class="btn btn-sm btn-outline-info">Details</a>
+                <a asp-action="Delete" asp-route-id="@item.ID" class="btn btn-sm btn-outline-danger">Delete</a>
+            </td>
+        </tr>
+}
+    </tbody>
+</table>
