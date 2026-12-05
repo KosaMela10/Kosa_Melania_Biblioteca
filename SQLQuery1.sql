@@ -1,0 +1,29 @@
+﻿INSERT INTO [dbo].[Rating] ([ReaderId], [BookID], [Stars], [CreatedAt])
+VALUES
+(51, 18, 4, GETUTCDATE()),
+(128, 6, 3, GETUTCDATE()),
+(94, 30, 3, GETUTCDATE()),
+(17, 18, 3, GETUTCDATE()),
+(232, 21, 4, GETUTCDATE()),
+(230, 16, 3, GETUTCDATE()),
+(31, 29, 3, GETUTCDATE()),
+(196, 38, 5, GETUTCDATE()),
+(30, 5, 3, GETUTCDATE()),
+(19, 25, 3, GETUTCDATE()),
+(74, 14, 2, GETUTCDATE()),
+(160, 20, 4, GETUTCDATE()),
+(117, 23, 3, GETUTCDATE()),
+(98, 30, 3, GETUTCDATE()),
+(67, 12, 3, GETUTCDATE()),
+(171, 9, 4, GETUTCDATE()),
+(173, 11, 3, GETUTCDATE()),
+(8, 38, 4, GETUTCDATE()),
+(108, 19, 1, GETUTCDATE()),
+(281, 33, 3, GETUTCDATE()),
+(5, 18, 5, GETUTCDATE()),
+(5, 6, 4, GETUTCDATE()),
+(5, 30, 5, GETUTCDATE());
+
+
+SELECT DB_NAME() AS AktualisAdatbazis;
+SELECT COUNT(*) AS SorokSzama FROM [dbo].[Rating];
