@@ -44,8 +44,12 @@ builder.Services.AddScoped<RecommendationService>();
 builder.Services.AddRazorPages();
 builder.Services.AddControllersWithViews();
 builder.Services.AddGrpc();
+builder.Services.AddMcpServer()
+    .WithHttpTransport()
+    .WithToolsFromAssembly();
 
 var app = builder.Build();
+app.MapMcp("/mcp");
 
 if (!app.Environment.IsDevelopment())
 {
