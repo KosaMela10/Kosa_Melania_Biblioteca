@@ -1,96 +1,63 @@
-using Biblioteca.Data;
-using Biblioteca.Models;
+// Services/RecommendationService.cs
+// Logica de recomandare, scoasă din endpoint-ul Minimal API din Fișa 5 (Misiunea 3),
+// ca să poată fi folosită de ACELAȘI cod și prin REST, și prin gRPC.
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.ML;
+using Biblioteca.Data;
+using Biblioteca.Models;
 
-namespace Biblioteca.Services;
+public record RecommendationResult(int BookId, string Title, float Score, bool Fallback);
 
-public record RecommendationResult(int BookId, string Title, float Score, bool Fallback = false);
-
-public class RecommendationService
+public class RecommendationService(
+    LibraryContext db,
+    PredictionEnginePool<BookRating, BookRatingPrediction> pool)
 {
-    private readonly BibliotecaContext _db;
-    private readonly PredictionEnginePool<BookRating, BookRatingPrediction>? _pool;
+    // Pragul de cold start
+    public const int MinRatings = 8;
 
-    public RecommendationService(
-        BibliotecaContext db,
-        PredictionEnginePool<BookRating, BookRatingPrediction>? pool = null)
+    public async Task<List<RecommendationResult>> RecommendAsync(
+        int readerId, int top, CancellationToken ct = default)
     {
-        _db = db;
-        _pool = pool;
-    }
+        var n = Math.Clamp(top <= 0 ? 5 : top, 1, 20);
 
-    public Task<List<RecommendationResult>> RecommendAsync(
-        int readerId,
-        int top = 5,
-        CancellationToken ct = default)
-        => GetRecommendationsAsync(readerId, top, ct);
-
-    public async Task<List<RecommendationResult>> GetRecommendationsAsync(
-        int readerId,
-        int top = 5,
-        CancellationToken ct = default)
-    {
-        var n = top <= 0 ? 5 : top;
-
-        var bookRatings = _db.Set<BookRating>();
-        var books = _db.Set<Book>();
-
-        var rated = await bookRatings
-            .AsNoTracking()
-            .Where(r => r.UserId == readerId)
-            .Select(r => r.BookId)
-            .Distinct()
+        var rated = await db.Rating
+            .Where(r => r.ReaderId == readerId)
+            .Select(r => r.BookID)
             .ToListAsync(ct);
 
-        var candidates = await books
-            .AsNoTracking()
+        var candidates = await db.Book.AsNoTracking()
             .Where(b => !rated.Contains(b.ID))
             .Select(b => new { b.ID, b.Title })
             .ToListAsync(ct);
 
-        List<RecommendationResult> recs;
-
-        if (_pool is not null)
-        {
-            recs = candidates
-                .Select(b =>
-                {
-                    var prediction = _pool.Predict(
-                        "BookRecommender",
-                        new BookRating { UserId = readerId, BookId = b.ID });
-                    return new RecommendationResult(b.ID, b.Title, prediction.Score, Fallback: false);
-                })
-                .Where(r => !float.IsNaN(r.Score))
-                .OrderByDescending(r => r.Score)
-                .Take(n)
-                .ToList();
-        }
-        else
-        {
-            recs = new List<RecommendationResult>();
-        }
-
-        if (recs.Count > 0)
-        {
-            return recs;
-        }
-
-        // Cold start / fallback: ha nincs ML eredmény, a még nem értékelt (vagy összes) könyveket adja vissza
-        var fallbackSource = candidates.Count > 0
-            ? candidates
-            : await books
-                .AsNoTracking()
-                .Select(b => new { b.ID, b.Title })
-                .ToListAsync(ct);
-
-        return fallbackSource
+        var recs = candidates
+            .Select(b => new RecommendationResult(b.ID, b.Title,
+                pool.Predict("BookRecommender",
+                    new BookRating { UserId = readerId, BookId = b.ID }).Score,
+                false))
+            .Where(r => !float.IsNaN(r.Score))
+            .OrderByDescending(r => r.Score)
             .Take(n)
-            .Select((b, index) => new RecommendationResult(
-                b.ID,
-                b.Title,
-                Math.Max(1.0f, n - index),
-                Fallback: true))
+            .ToList();
+
+        if (recs.Count > 0) return recs;
+
+        // cold start: cele mai bine evaluate cărți, cu cel puțin MinRatings evaluări
+        var popular = await db.Rating
+            .GroupBy(r => r.BookID)
+            .Where(g => g.Count() >= MinRatings)
+            .Select(g => new { BookID = g.Key, Avg = g.Average(r => r.Stars) })
+            .OrderByDescending(x => x.Avg)
+            .Take(n)
+            .ToListAsync(ct);
+
+        var ids = popular.Select(p => p.BookID).ToList();
+        var titles = await db.Book
+            .Where(b => ids.Contains(b.ID))
+            .ToDictionaryAsync(b => b.ID, b => b.Title, ct);
+
+        return popular
+            .Select(p => new RecommendationResult(p.BookID, titles[p.BookID], (float)p.Avg, true))
             .ToList();
     }
 }
