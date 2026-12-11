@@ -82,7 +82,7 @@ public class DocumentIndex
         var hits = new List<DocumentHit>();
         await foreach (var r in _collection.SearchAsync(query, top, options, ct))
             hits.Add(new DocumentHit(r.Record.Source, r.Record.Title, r.Record.Text,
-                                     Math.Round(r.Score ?? 0, 3)));
+                                     Math.Round(r.Score ?? 0, 5)));
         return hits;
     }
 
